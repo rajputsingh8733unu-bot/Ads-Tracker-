@@ -11,7 +11,7 @@ const GROUP_ID = process.env.GROUP_ID;
 
 if (!BOT_USERNAME) throw new Error('BOT_USERNAME env var is missing');
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
 
 // Short link: aurialforge.onrender.com/r/<username>
 // Redirects straight into the bot's deep-link start so Telegram tracks the
