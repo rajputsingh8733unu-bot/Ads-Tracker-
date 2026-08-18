@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Signal Room — Referral Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root {
+    --ink: #0a0f1a;
+    --panel: #10182a;
+    --panel-2: #141d33;
+    --hairline: #223049;
+    --amber: #ffb648;
+    --amber-dim: #8a6a30;
+    --cyan: #57d9d4;
+    --text: #eef2f9;
+    --muted: #7c8aa6;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--text);
+    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  body {
+    padding: 18px 14px 60px;
+    background-image:
+      radial-gradient(circle at 12% -10%, rgba(255,182,72,0.08), transparent 40%),
+      radial-gradient(circle at 100% 0%, rgba(87,217,212,0.06), transparent 35%);
+    background-attachment: fixed;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  /* ---- Header / control strip ---- */
+  .console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--panel);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    margin-bottom: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 0 0 rgba(255,182,72,0.6);
+    animation: pulse 2.2s infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .brand .dot { animation: none; } }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(255,182,72,0.55); }
+    70%  { box-shadow: 0 0 0 8px rgba(255,182,72,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,182,72,0); }
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .brand .tag {
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+  .clock {
+    font-size: 0.72rem;
+    color: var(--amber);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* ---- Range selector: grid, not scroll — avoids drag/tap ambiguity ---- */
+  .range-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .range-grid .range-btn:nth-child(4),
+  .range-grid .range-btn:nth-child(5) { grid-column: span 1; }
+  @media (min-width: 460px) {
+    .range-grid { grid-template-columns: repeat(5, 1fr); }
+  }
+  .range-btn {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--panel);
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 10px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .range-btn.active {
+    background: rgba(255,182,72,0.12);
+    border-color: var(--amber-dim);
+    color: var(--amber);
+  }
+
+  /* ---- HUD-framed panels ---- */
+  .hud {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .hud::before, .hud::after,
+  .hud .c2::before, .hud .c2::after {
+    content: '';
+    position: absolute;
+    width: 10px; height: 10px;
+    border: 1.5px solid var(--amber-dim);
+    opacity: 0.9;
+  }
+  .hud::before { top: -1px; left: -1px; border-right: none; border-bottom: none; border-radius: 4px 0 0 0; }
+  .hud::after  { top: -1px; right: -1px; border-left: none; border-bottom: none; border-radius: 0 4px 0 0; }
+  .hud .c2::before { bottom: -1px; left: -1px; border-right: none; border-top: none; border-radius: 0 0 0 4px; }
+  .hud .c2::after  { bottom: -1px; right: -1px; border-left: none; border-top: none; border-radius: 0 0 4px 0; }
+
+  /* ---- Stat readouts ---- */
+  .readouts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .readout {
+    padding: 14px 8px;
+    text-align: center;
+  }
+  .readout .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .readout .value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.7rem;
+    font-weight: 600;
+    margin: 5px 0 2px;
+    color: var(--text);
+  }
+  .readout.clicks .value { color: var(--cyan); }
+  .readout.joins .value { color: var(--amber); }
+  .readout .sub { font-size: 0.68rem; color: var(--muted); }
+
+  /* ---- Section panels ---- */
+  .panel-wrap { margin-bottom: 14px; }
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    margin: 0 0 12px;
+    color: var(--text);
+  }
+  .panel-title .mono {
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ---- Leaderboard ---- */
+  .lb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-rank {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    width: 22px;
+    flex-shrink: 0;
+  }
+  .lb-rank.r1 { color: var(--amber); }
+  .lb-body { flex: 1; min-width: 0; }
+  .lb-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .lb-name {
+    font-weight: 600;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lb-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--amber);
+    flex-shrink: 0;
+  }
+  .lb-bar-track {
+    height: 3px;
+    background: var(--hairline);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .lb-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--amber-dim), var(--amber));
+    border-radius: 2px;
+  }
+  .lb-unique {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 30px 10px;
+    color: var(--muted);
+  }
+  .empty-state .ping {
+    width: 34px; height: 34px;
+    margin: 0 auto 10px;
+    border-radius: 50%;
+    border: 1.5px solid var(--amber-dim);
+    position: relative;
+  }
+  .empty-state .ping::after {
+    content: '';
+    position: absolute; inset: 8px;
+    border-radius: 50%;
+    background: var(--amber-dim);
+    opacity: 0.5;
+  }
+  .empty-state .msg { font-size: 0.8rem; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.03em; }
+
+  canvas { max-width: 100%; }
+</style>
+</head>
+<body>
+
+  <div class="console-header">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>Signal Room</h1>
+        <div class="tag">Referral tracking</div>
+      </div>
+    </div>
+    <div class="clock mono" id="clock">--:-- --</div>
+  </div>
+
+  <div class="range-grid" id="tabs">
+    <button class="range-btn active" data-range="today">Today</button>
+    <button class="range-btn" data-range="yesterday">Yesterday</button>
+    <button class="range-btn" data-range="7d">7 Days</button>
+    <button class="range-btn" data-range="30d">30 Days</button>
+    <button class="range-btn" data-range="all">All Time</button>
+  </div>
+
+  <div class="readouts">
+    <div class="hud readout clicks">
+      <div class="c2"></div>
+      <div class="eyebrow">Clicks</div>
+      <div class="value" id="clicksTotal">0</div>
+      <div class="sub" id="clicksUnique">0 unique</div>
+    </div>
+    <div class="hud readout joins">
+      <div class="c2"></div>
+      <div class="eyebrow">Joins</div>
+      <div class="value" id="joinsTotal">0</div>
+      <div class="sub" id="joinsUnique">0 unique</div>
+    </div>
+    <div class="hud readout">
+      <div class="c2"></div>
+      <div class="eyebrow">CVR</div>
+      <div class="value" id="cvr">0%</div>
+      <div class="sub">click → join</div>
+    </div>
+  </div>
+
+  <div class="panel-wrap hud">
+    <div class="c2"></div>
+    <div class="panel-title">Activity feed <span class="mono">— clicks vs joins, by hour</span></div>
+    <canvas id="activityChart" height="170"></canvas>
+  </div>
+
+  <div class="panel-wrap hud">
+    <div class="c2"></div>
+    <div class="panel-title">Leaderboard <span class="mono">— ranked by joins</span></div>
+    <div id="members"></div>
+  </div>
+
+<script>
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      'IST ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  }
+  updateClock();
+  setInterval(updateClock, 30000);
+
+  const hours = Array.from({length: 24}, (_, i) => String(i).padStart(2, '0'));
+
+  Chart.defaults.color = '#7c8aa6';
+  Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+  Chart.defaults.font.size = 10;
+
+  const ctx = document.getElementById('activityChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hours,
+      datasets: [
+        { label: 'Clicks', data: hours.map(() => 0), borderColor: '#57d9d4', backgroundColor: 'rgba(87,217,212,0.10)', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 1.5 },
+        { label: 'Joins', data: hours.map(() => 0), borderColor: '#ffb648', backgroundColor: 'rgba(255,182,72,0.12)', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 1.5 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'top', align: 'end', labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: 'circle' } }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(34,48,73,0.6)' }, ticks: { precision: 0 } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function loadStats(range) {
+    let data;
+    try {
+      const res = await fetch('/api/stats?range=' + encodeURIComponent(range));
+      data = await res.json();
+    } catch (err) {
+      console.error('Failed to load stats', err);
+      return;
+    }
+
+    document.getElementById('clicksTotal').textContent = data.clicks.total;
+    document.getElementById('clicksUnique').textContent = data.clicks.unique + ' unique';
+    document.getElementById('joinsTotal').textContent = data.joins.total;
+    document.getElementById('joinsUnique').textContent = data.joins.unique + ' unique';
+    document.getElementById('cvr').textContent = data.cvr + '%';
+
+    const clickMap = Object.fromEntries(data.hourly.clicks.map(r => [r.hour, r.c]));
+    const joinMap = Object.fromEntries(data.hourly.joins.map(r => [r.hour, r.c]));
+    chart.data.datasets[0].data = hours.map(h => clickMap[h] || 0);
+    chart.data.datasets[1].data = hours.map(h => joinMap[h] || 0);
+    chart.update();
+
+    const membersEl = document.getElementById('members');
+    membersEl.innerHTML = '';
+    if (!data.members.length) {
+      membersEl.innerHTML = `
+        <div class="empty-state">
+          <div class="ping"></div>
+          <div class="msg">No joins in this range yet</div>
+        </div>`;
+    } else {
+      const max = Math.max(...data.members.map(m => m.joins_count), 1);
+      data.members.forEach((m, i) => {
+        const pct = Math.round((m.joins_count / max) * 100);
+        const row = document.createElement('div');
+        row.className = 'lb-row';
+        row.innerHTML = `
+          <div class="lb-rank ${i === 0 ? 'r1' : ''} mono">${String(i + 1).padStart(2, '0')}</div>
+          <div class="lb-body">
+            <div class="lb-top">
+              <div class="lb-name">@${escapeHtml(m.referrer)}</div>
+              <div class="lb-count">${m.joins_count}</div>
+            </div>
+            <div class="lb-bar-track"><div class="lb-bar-fill" style="width:${pct}%"></div></div>
+            <div class="lb-unique">${m.joins_unique} unique</div>
+          </div>`;
+        membersEl.appendChild(row);
+      });
+    }
+  }
+
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.range-btn');
+    if (!btn) return;
+    document.querySelectorAll('.range-btn').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    loadStats(btn.dataset.range);
+  });
+
+  loadStats('today');
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: aurialforge-referral-bot
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: BOT_USERNAME
+        sync: false
+      - key: GROUP_ID
+        sync: false
+      - key: GROUP_INVITE_LINK
+        sync: false

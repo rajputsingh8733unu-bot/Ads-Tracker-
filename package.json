@@ -1,0 +1,17 @@
+{
+  "name": "aurialforge-referral-bot",
+  "version": "1.0.0",
+  "description": "Telegram referral tracking bot + analytics dashboard (bot + web server in one Render service)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "telegraf": "^4.16.3",
+    "express": "^4.19.2",
+    "better-sqlite3": "^11.3.0"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}
